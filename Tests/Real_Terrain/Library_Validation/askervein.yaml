@@ -1,0 +1,30 @@
+# Askervein (Taylor and Teunissen 1987) wind library: 36 sectors 10 degrees wide, centred on 5, 15, ..., 355
+# degrees, and a direct run at the measured direction (210 degrees, run TU03-B), on one mesh. Terrain:
+# askervein.xyz, written by library_validation.py prepare from extern_erf/askervein.txt (the frame of the masts).
+# 46.9 m cells (half the WindNinja2019 deck's resolution), the deck's 1 m first layer and 850 m top. Truly neutral
+# log-law inflow, z0 = 0.03 m, 8.9 m/s at 10 m; the recommended lee setting.
+case:
+  name: askervein_library
+domain:
+  center: [0., 0.]
+  half_width: 3000.
+  top: 850.
+terrain:
+  file: askervein.xyz
+  format: xyz
+  coordinates: projected
+mesh:
+  cell_size: 46.875
+  layers: 48
+  first_layer: 1.
+wind:
+  speed: 8.9
+  height: 10.
+  directions: [5., 15., 25., 35., 45., 55., 65., 75., 85., 95., 105., 115., 125., 135., 145., 155., 165., 175., 185., 195., 205., 215., 225., 235., 245., 255., 265., 275., 285., 295., 305., 315., 325., 335., 345., 355., 210.]
+surface:
+  roughness: 0.03
+solver:
+  max_iterations: 6000
+run:
+  ranks: 4
+  executable: gust
