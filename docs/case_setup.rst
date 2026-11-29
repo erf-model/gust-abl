@@ -709,6 +709,9 @@ and the Butte at 3 m misses it at the masts and over the field: there the lee do
 sectors 10 degrees apart. Seven Butte sectors, the winds side-on to the hill, do not reach a steady state on the
 128 m mesh; for one of them, probes on the hybrid mesh show the edge of the lee recirculation moving with a period
 of about 90 iterations, and four of the seven stall at a high residual with no clear period.
+``Tests/Real_Terrain/Butte_Side_On`` runs the seven again: one of them (175 degrees) reaches the steady verdict
+when the run starts on the 128 m mesh with no coarser level, and unsteady runs show which of the others nearly
+settle in time, oscillate about a mean or change slowly (its ``README.md``).
 
 Command-line options
 --------------------
