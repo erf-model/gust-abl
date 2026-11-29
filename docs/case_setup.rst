@@ -701,6 +701,15 @@ a slip wall for the other. These numbers are for double precision; single precis
   depends on the speed (Rossby number), so such a library holds at the speed its runs used.
 - The fields are those of the final plotfile; a library does not read checkpoints or nested patches.
 
+**Measured sites.** ``Tests/Real_Terrain/Library_Validation`` builds 36-sector libraries for Askervein, Bolund and
+Big Southern Butte and checks them against a run at each measured direction and against the masts (not run by
+CTest; its ``README.md`` gives the steps and the results). The blend meets its target (2 % of the inflow speed) at
+Askervein and at Bolund from 270 and 239 degrees. Bolund from 90 degrees misses it over the field (the masts pass),
+and the Butte at 3 m misses it at the masts and over the field: there the lee does not vary smoothly between
+sectors 10 degrees apart. Seven Butte sectors, the winds side-on to the hill, do not reach a steady state on the
+128 m mesh; for one of them, probes on the hybrid mesh show the edge of the lee recirculation moving with a period
+of about 90 iterations, and four of the seven stall at a high residual with no clear period.
+
 Command-line options
 --------------------
 

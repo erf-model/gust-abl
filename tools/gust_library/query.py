@@ -25,11 +25,15 @@ more apart (a library that does not cover the direction); a library of one
 sector away from its direction.
 
 The blend is a linear interpolation: a feature present in one sector and not
-the next, such as a lee recirculation, is smeared between them. Scaling by the
-speed is exact for a neutral flow over rough ground driven by an inflow
-profile (the solution is then independent of the speed, molecular viscosity
-aside); with a geostrophic drive the turning angle depends on the speed
-(Rossby number), so a library of that kind holds at the speed it was run at.
+the next, such as a lee recirculation, is smeared between them. The
+renormalisation above holds at the reference point only: where the two
+sectors' winds point far apart, as in a recirculation, the blended speed can be
+lower than either sector's. Scaling by the speed holds for a neutral flow over
+rough ground driven by an inflow profile (the solution is then independent of
+the speed, apart from molecular viscosity, the damping rates and the wall law's
+minimum wind); with a geostrophic drive the turning with height and the
+boundary-layer depth depend on the speed (Rossby number), so a library of that
+kind holds at the speed it was run at.
 """
 import json
 import math

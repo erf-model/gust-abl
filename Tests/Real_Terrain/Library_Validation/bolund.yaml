@@ -1,0 +1,30 @@
+# Bolund (Berg et al. 2011; Bechmann et al. 2011) wind library: 36 sectors 10 degrees wide, centred on 5, 15, ...,
+# 355 degrees, and direct runs at the three measured directions (270, 239 and 90 degrees: cases 1, 3 and 4), on
+# one mesh. Terrain: bolund.xyz (windninja-tools' bolund_hill_extended.tif in Bolund's own frame), written by
+# library_validation.py prepare. 3.125 m cells and a 0.5 m first layer to 120 m, as the WindNinja2019 decks, on a
+# square 600 m domain. Truly neutral log-law inflow, z0 = 0.01 m, 10.9 m/s at 5 m; the recommended lee setting.
+case:
+  name: bolund_library
+domain:
+  center: [0., 0.]
+  half_width: 300.
+  top: 120.
+terrain:
+  file: bolund.xyz
+  format: xyz
+  coordinates: projected
+mesh:
+  cell_size: 3.125
+  layers: 48
+  first_layer: 0.5
+wind:
+  speed: 10.9
+  height: 5.
+  directions: [5., 15., 25., 35., 45., 55., 65., 75., 85., 95., 105., 115., 125., 135., 145., 155., 165., 175., 185., 195., 205., 215., 225., 235., 245., 255., 265., 275., 285., 295., 305., 315., 325., 335., 345., 355., 270., 239., 90.]
+surface:
+  roughness: 0.01
+solver:
+  max_iterations: 6000
+run:
+  ranks: 4
+  executable: gust
