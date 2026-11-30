@@ -200,7 +200,13 @@ None of the following, tried on the 15-degree case, converged:
 
 The swing reaches the outflow face, but flattening the faces did not change it, and bringing the ground step
 below 64 (first cell 4 m, hybrid mesh) did not either. These seven directions are a limit of the library at this
-mesh; a library for them needs a setting that is not yet found.
+mesh; for six of them a setting that converges is not yet found (see below).
+
+`../Butte_Side_On` runs the seven again with one, two or three grid levels, with van Albada in place of van Leer
+for some, and as unsteady runs. Sector 175 reaches the steady verdict with no grid sequencing; the other six do
+not converge with the settings tried. In time, sectors 165 and 345 nearly settle, 5 and 195 oscillate about a mean
+that the two halves of the run agree on (the swing of 195 still grows), 175 oscillates, and 15 and 25 change
+slowly over thousands of seconds.
 
 ### Limits
 - The runs are truly neutral and driven by a log-law inflow. Scaling a sector by the speed then holds apart from
