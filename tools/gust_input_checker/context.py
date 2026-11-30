@@ -247,6 +247,10 @@ class RunContext:
             self.max_grid = None
         lev = self.i("mesh.hierarchy_levels")
         self.levels = lev if lev is not None and 1 <= lev <= 10 else 1
+        q = self.i("mesh.hierarchy_ratio")
+        # The coarsening between successive levels; None for a value GUST refuses (values.py reports it),
+        # so the layout checks that depend on it are skipped, as GUST skips them.
+        self.level_ratio = 2 if q is None else (q if q in (2, 4) else None)
         self.terrain_type = self.s("terrain.type")
         self.has_terrain = self.terrain_type in ("agnesi", "xyz", "erf_grid")
         self._zlevels()

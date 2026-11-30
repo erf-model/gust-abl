@@ -39,6 +39,7 @@ mesh.dz0 real 1 >=0
 mesh.stretch_ratio real 1 >=1
 mesh.zlevels_file str 1
 mesh.hierarchy_levels int 1 >=1&<=10
+mesh.hierarchy_ratio int 1 2|4
 terrain.type flat,agnesi,xyz,erf_grid 1
 terrain.file str 1
 terrain.smoothing int 1 >=0&<=2

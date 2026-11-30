@@ -116,7 +116,7 @@ SequencingOptions read_sequencing_options ();
 //! sequencing_drop_orders finite, > 0 and <= steady.residual_drop_orders;
 //! sequencing_monitor_tol 0 or finite, > 0 and < 1; steady.sequencing = 1 needs
 //! mesh.hierarchy_levels >= 2 and, on the coarsest level, at least 2 cells
-//! in x and in y (n_cell / 2^(L-1): with one cell the prolonged field is
+//! in x and in y (n_cell / q^(L-1), q = mesh.hierarchy_ratio: with one cell the prolonged field is
 //! constant along that direction, Transfer.H); sequencing_cfl_start =
 //! previous needs sequencing_hold = 0; sequencing_drop_orders,
 //! sequencing_monitor_tol, sequencing_hold and sequencing_cfl_start have no

@@ -368,7 +368,7 @@ solution. It uses the grid hierarchy of :doc:`grid_hierarchy`.
 #. **Level 0** (the run's mesh): prolonged from level 1, then SIMPLEC to the normal convergence criteria.
 
 Each level has its own boundary conditions, turbulence model, wall distance and Poisson solver. An iteration on
-level :math:`l` costs about :math:`4^{-l}` of a level-0 iteration. ``steady.max_iterations`` applies to each level
+level :math:`l` costs about :math:`q^{-2l}` of a level-0 iteration (:math:`q` = ``mesh.hierarchy_ratio``). ``steady.max_iterations`` applies to each level
 separately. The log ends with a table of every level's iterations and wall time.
 
 **Loose stop.** A coarse level stops when, for every residual :math:`q`,

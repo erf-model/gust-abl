@@ -3,7 +3,7 @@
 
 // Transfer operators between the levels of the horizontal grid hierarchy
 // (MeshHierarchy.H). Level lc is coarser than level lf by
-// r = 2^(lc - lf) in x and y; z is never coarsened, so every transfer works
+// r = q^(lc - lf) in x and y (q = mesh.hierarchy_ratio); z is never coarsened, so every transfer works
 // per zeta-level k and nothing is interpolated in the vertical.
 //
 // Restriction, fine -> coarse (restrict_state):

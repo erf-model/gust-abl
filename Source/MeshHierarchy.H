@@ -3,20 +3,21 @@
 
 // The horizontal-only grid hierarchy. Levels l = 0 ... L-1
 // (L = mesh.hierarchy_levels); level 0 is the run's mesh and level l has
-// 2^l times fewer cells in x and in y. z is never coarsened: every level has
-// the same z-levels, so the wall treatment is the same on all of them.
+// q^l times fewer cells in x and in y (q = mesh.hierarchy_ratio, 2 or 4).
+// z is never coarsened: every level has the same z-levels, so the wall
+// treatment is the same on all of them.
 //
 // Each level l >= 1 is an independent full-domain mesh:
 //  * its ground is the level-0 ground at its nodes (node (I, J) of level l
-//    is node (2^l I, 2^l J) of level 0), smoothed on its own grid by
-//    ground_passes(l, p) = p (2^l - 1) passes of smooth_surface with
+//    is node (q^l I, q^l J) of level 0), smoothed on its own grid by
+//    ground_passes(l, p) = p (q^l - 1) passes of smooth_surface with
 //    beta = 1/8 (p = terrain.hierarchy_passes; level 0 is not smoothed);
 //  * its coordinate surfaces aloft are ERF's terrain-fitted coordinates
 //    with the run's terrain.smoothing and terrain.gamma_m (Mesh::build_from_ground);
 //  * its metrics are computed from its own node heights, never averaged from
 //    a finer level;
 //  * its Poisson solvers are its own (make_poisson).
-// The level-l BoxArray is level 0's coarsened by (2^l, 2^l, 1), on the same
+// The level-l BoxArray is level 0's coarsened by (q^l, q^l, 1), on the same
 // DistributionMapping, so the ground injection is local to each box; with
 // gather_from = g >= 1, the levels l >= g instead sit on one box (one rank),
 // their node heights copied there with ParallelCopy, so their z lines and
@@ -50,22 +51,28 @@ inline constexpr int kMaxHierarchyPasses = 64;
 //! pass and a 1-D odd-even mode (pi, 0) is halved per pass.
 inline constexpr double kHierarchyBeta = 0.125;
 
-//! The coarsening of level l relative to level 0: 2^l (x and y).
-int hierarchy_ratio (int level);
+//! Whether q is a mesh.hierarchy_ratio the range check accepts: 2 or 4.
+bool valid_hierarchy_ratio (int q);
 
-//! Ground smoothing passes of level l: passes_per_level (2^l - 1); 0 on level 0.
-int ground_passes (int level, int passes_per_level);
+//! The coarsening of level l relative to level 0: q^l (x and y), q the
+//! ratio between successive levels (mesh.hierarchy_ratio). Aborts on a
+//! level outside [0, kMaxHierarchyLevels) or a q that is not 2 or 4.
+int hierarchy_ratio (int level, int q);
+
+//! Ground smoothing passes of level l: passes_per_level (q^l - 1); 0 on level 0.
+int ground_passes (int level, int passes_per_level, int q);
 
 //! Problems with the hierarchy inputs (empty: none), each naming its key:
-//! mesh.hierarchy_levels in [1, kMaxHierarchyLevels]; n_cell x and y
-//! divisible by 2^(L-1); the coarsest level larger than 1 x 1 cells;
-//! mesh.max_grid_size x and y multiples of 2^(L-1);
-//! terrain.hierarchy_passes in [0, kMaxHierarchyPasses] and given only with L > 1.
+//! mesh.hierarchy_levels in [1, kMaxHierarchyLevels]; mesh.hierarchy_ratio
+//! 2 or 4 and given only with L > 1; n_cell x and y divisible by q^(L-1);
+//! the coarsest level larger than 1 x 1 cells; mesh.max_grid_size x and y
+//! multiples of q^(L-1); terrain.hierarchy_passes in [0, kMaxHierarchyPasses]
+//! and given only with L > 1.
 std::vector<std::string> check_hierarchy_inputs (const MeshInputs& mesh, const TerrainInputs& terrain);
 
 //! Level 0's BoxArray for the inputs. mesh.hierarchy_levels = 1: make_box_array.
-//! Otherwise the coarsest domain chopped by max_grid_size / 2^(L-1) (exact), refined
-//! by (2^(L-1), 2^(L-1), 1): boxes of at most max_grid_size cells that every
+//! Otherwise the coarsest domain chopped by max_grid_size / q^(L-1) (exact), refined
+//! by (q^(L-1), q^(L-1), 1): boxes of at most max_grid_size cells that every
 //! level coarsens exactly, each spanning the full z column.
 amrex::BoxArray hierarchy_box_array (const MeshInputs& mesh);
 
@@ -76,7 +83,7 @@ public:
     //! geom, z_phys_nd and mesh are the run's (built, ghost nodes filled) and
     //! must outlive the hierarchy. gather_from: the first level gathered onto
     //! one box (none if < 1 or >= L). Aborts, naming mesh.max_grid_size, if
-    //! level 0's boxes do not coarsen by 2^(L-1), and naming
+    //! level 0's boxes do not coarsen by q^(L-1), and naming
     //! mesh.hierarchy_levels if n_cell x or y is not divisible by it.
     MeshHierarchy (const Inputs& in, const amrex::Geometry& geom, const amrex::MultiFab& z_phys_nd, const Mesh& mesh,
                    int gather_from = 0);
@@ -85,6 +92,8 @@ public:
     MeshHierarchy& operator= (const MeshHierarchy&) = delete;
 
     [[nodiscard]] int num_levels () const { return m_levels; }
+    //! The ratio between successive levels in x and y (mesh.hierarchy_ratio).
+    [[nodiscard]] int level_ratio () const { return m_ratio; }
     [[nodiscard]] const amrex::Geometry& geom (int l) const;
     [[nodiscard]] const amrex::BoxArray& boxArray (int l) const;
     [[nodiscard]] const amrex::DistributionMapping& DistributionMap (int l) const;
@@ -115,6 +124,7 @@ private:
     void check_level (int l) const;
 
     int m_levels{1};
+    int m_ratio{2};
     int m_passes{0};
     const amrex::Geometry* m_geom0;
     const amrex::MultiFab* m_z0;

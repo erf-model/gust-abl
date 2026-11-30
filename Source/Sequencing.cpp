@@ -148,13 +148,13 @@ std::vector<std::string> check_sequencing_options (const SequencingOptions& opt,
     if (opt.enabled && levels < 2) {
         err.emplace_back("steady.sequencing = 1 needs mesh.hierarchy_levels >= 2 (it is " + std::to_string(levels) + ")");
     }
-    if (opt.enabled && levels >= 2 && levels <= kMaxHierarchyLevels) {
+    if (opt.enabled && levels >= 2 && levels <= kMaxHierarchyLevels && valid_hierarchy_ratio(mesh.hierarchy_ratio)) {
         // Divisibility is check_hierarchy_inputs'; here the coarsest size.
-        const int r = hierarchy_ratio(levels - 1);
+        const int r = hierarchy_ratio(levels - 1, mesh.hierarchy_ratio);
         const int cx = mesh.n_cell[0] / r, cy = mesh.n_cell[1] / r;
         if (cx < 2 || cy < 2) {
             err.emplace_back("steady.sequencing = 1 needs at least 2 cells in x and in y on the coarsest level: "
-                             "mesh.n_cell x and y / 2^(mesh.hierarchy_levels - 1) = " + std::to_string(cx) + " "
+                             "mesh.n_cell x and y / mesh.hierarchy_ratio^(mesh.hierarchy_levels - 1) = " + std::to_string(cx) + " "
                              + std::to_string(cy) + "; use fewer levels");
         }
     }

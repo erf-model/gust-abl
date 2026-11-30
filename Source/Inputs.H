@@ -57,8 +57,13 @@ struct MeshInputs
     //! File of nz+1 increasing node heights, the first 0, instead of dz0.
     std::string zlevels_file;
     //! Levels of the x/y grid hierarchy (MeshHierarchy.H): 1 is the mesh
-    //! alone; level l has 2^l times fewer cells in x and y, the same z-levels.
+    //! alone; level l has hierarchy_ratio^l times fewer cells in x and y, the
+    //! same z-levels.
     int hierarchy_levels{1};
+    //! Coarsening between successive hierarchy levels in x and y (2 or 4).
+    int hierarchy_ratio{2};
+    //! hierarchy_ratio appeared in the inputs.
+    bool hierarchy_ratio_given{false};
 };
 
 //! The ground surface and how the mesh follows it.
@@ -90,8 +95,8 @@ struct TerrainInputs
     bool idw_for_z0_map{false};
     //! canopy.type = map: its maps are interpolated with idw_neighbors and idw_power too (Canopy.H).
     bool idw_for_canopy_map{false};
-    //! Grid hierarchy: level l's ground is smoothed by hierarchy_passes (2^l - 1)
-    //! passes (MeshHierarchy.H).
+    //! Grid hierarchy: level l's ground is smoothed by hierarchy_passes (q^l - 1)
+    //! passes, q = mesh.hierarchy_ratio (MeshHierarchy.H).
     int hierarchy_passes{1};
     //! A nested patch (NestFaces.H): the width (m) over which the ground goes
     //! from the parent's on a nest face to the patch's own; 0: no blend.

@@ -73,6 +73,9 @@ Quick reference
    * - ``mesh.hierarchy_levels``
      - ``1``
      - Number of grid-hierarchy levels
+   * - ``mesh.hierarchy_ratio``
+     - ``2``
+     - Coarsening between hierarchy levels (2 or 4)
    * - **Terrain** (`terrain`_)
      -
      -
@@ -660,10 +663,16 @@ Quick reference
    * - ``mesh.hierarchy_levels``
      - ``1``
      - Integer from 1 to 10: the levels :math:`L` of the grid hierarchy (:doc:`grid_hierarchy`). With
-       :math:`L > 1`, ``n_cell`` and ``max_grid_size`` in x and y must be divisible by :math:`2^{L-1}`, and the
-       coarsest level must be larger than 1 × 1 cells. The box layout of level 0 can then differ from :math:`L = 1`,
+       :math:`L > 1`, ``n_cell`` and ``max_grid_size`` in x and y must be divisible by :math:`q^{L-1}`
+       (:math:`q` = ``mesh.hierarchy_ratio``), and the coarsest level must be larger than 1 × 1 cells. The box layout of level 0 can then differ from :math:`L = 1`,
        which changes results in the last bits. The solver uses the coarse levels only with ``steady.sequencing =
        1``. May change across a restart.
+   * - ``mesh.hierarchy_ratio``
+     - ``2``
+     - 2 or 4; only with ``mesh.hierarchy_levels`` > 1. The coarsening :math:`q` from one hierarchy level to the
+       next in x and y: level :math:`l` has :math:`q^l` times fewer cells in x and y (:doc:`grid_hierarchy`).
+       ``mesh.hierarchy_levels = 2`` with 4 gives two levels at refinement 4 4 1 instead of three at 2 2 1. May
+       change across a restart.
 
 ``terrain``
 -----------
@@ -709,7 +718,7 @@ Quick reference
    * - ``terrain.hierarchy_passes``
      - ``1``
      - Integer from 0 to 64; only with ``mesh.hierarchy_levels`` > 1. The ground of level :math:`l` is smoothed by
-       this number times :math:`(2^l - 1)` passes (:doc:`grid_hierarchy`).
+       this number times :math:`(q^l - 1)` passes (:math:`q` = ``mesh.hierarchy_ratio``) (:doc:`grid_hierarchy`).
    * - ``terrain.nest_blend_width``
      - ``0``
      - Finite, ≥ 0 (m), below half the patch's width across its ``nest`` faces; 0: off. Refused without a ``nest``

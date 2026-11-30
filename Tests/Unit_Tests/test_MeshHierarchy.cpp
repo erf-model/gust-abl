@@ -1,6 +1,7 @@
 // The horizontal-only grid hierarchy (MeshHierarchy.H).
 //   z-levels bit-identical on every level
-//   ground smoothing passes p (2^l - 1); constant terrain unchanged
+//   ground smoothing passes p (q^l - 1), q = 2 and 4; constant terrain unchanged
+//   mesh.hierarchy_ratio = 4: level sizes, box layout, ground and free stream
 //   free-stream preservation on every level
 //   flat terrain: every level gives the same column (Poisson and SIMPLEC)
 //   invalid layouts abort, naming the key
@@ -66,7 +67,7 @@ struct HCase
 
 // A round hill on a stretched mesh, non-periodic in x and periodic in y, cut
 // into several boxes on every level (32 x 16 cells, boxes of 8: 8 boxes).
-HCase hill3d (int smoothing, int levels = 3)
+HCase hill3d (int smoothing, int levels = 3, int ratio = 2)
 {
     HCase c;
     c.in.mesh.n_cell = amrex::IntVect(32, 16, 12);
@@ -76,6 +77,8 @@ HCase hill3d (int smoothing, int levels = 3)
     c.in.mesh.max_grid_size = {8, 8};
     c.in.mesh.dz0 = 40;
     c.in.mesh.hierarchy_levels = levels;
+    c.in.mesh.hierarchy_ratio = ratio;
+    c.in.mesh.hierarchy_ratio_given = ratio != 2;
     c.in.terrain.type = "agnesi";
     c.in.terrain.hill_shape = "round";
     c.in.terrain.hill_height = 150;
@@ -112,13 +115,15 @@ SlabDiff ground_diff (const amrex::MultiFab& a, const amrex::MultiFab& b)
 }
 
 // The ground of level l rebuilt independently on the host: level 0's ground
-// at node (r I, r J), then n passes of h + beta (sum of the four neighbours -
+// at node (r I, r J) (r = q^l, q = mesh.hierarchy_ratio, computed here
+// independently of gust::hierarchy_ratio), then n passes of h + beta (sum of the four neighbours -
 // 4 h), neighbours wrapped in a periodic direction and clamped to the edge
 // node at a non-periodic face, in double precision. Returns the nodal
 // (nx + 1) x (ny + 1) array, i fastest.
 std::vector<double> host_ground (const HCase& c, int l, int n)
 {
-    const int r = 1 << l;
+    int r = 1;
+    for (int m = 0; m < l; ++m) { r *= c.in.mesh.hierarchy_ratio; }
     const int NX = c.in.mesh.n_cell[0], NY = c.in.mesh.n_cell[1];
     const int nx = NX / r, ny = NY / r;
     // Level 0's ground on every rank: the mean over the boxes that hold each
@@ -378,30 +383,41 @@ TEST (MeshHierarchy, ZLevelsAreIdenticalOnEveryLevel)
 }
 
 // ---------------------------------------------------------------------------
-// The pass counts are p (2^l - 1): 0 on level 0, pinned for p = 0
-// to 3 and l = 0 to 4. Each coarse ground equals an independent host
+// The pass counts are p (q^l - 1): 0 on level 0, pinned for p = 0
+// to 3, l = 0 to 4 and q = 2 and 4. Each coarse ground equals an independent host
 // rebuild (injection, then that many passes of the STF stencil with beta =
 // 1/8) and differs from one pass more or fewer; level 0's ground is the
 // input's bit for bit; a constant ground is unchanged on every level, bit
 // for bit, ghost nodes included.
 TEST (MeshHierarchy, GroundSmoothingPasses)
 {
-    const int expect[4][5] = {{0, 0, 0, 0, 0}, {0, 1, 3, 7, 15}, {0, 2, 6, 14, 30}, {0, 3, 9, 21, 45}};
+    const int expect2[4][5] = {{0, 0, 0, 0, 0}, {0, 1, 3, 7, 15}, {0, 2, 6, 14, 30}, {0, 3, 9, 21, 45}};
+    const int expect4[4][5] = {{0, 0, 0, 0, 0}, {0, 3, 15, 63, 255}, {0, 6, 30, 126, 510}, {0, 9, 45, 189, 765}};
     for (int p = 0; p < 4; ++p) {
-        for (int l = 0; l < 5; ++l) { EXPECT_EQ(gust::ground_passes(l, p), expect[p][l]) << "p " << p << " l " << l; }
+        for (int l = 0; l < 5; ++l) {
+            EXPECT_EQ(gust::ground_passes(l, p, 2), expect2[p][l]) << "q 2 p " << p << " l " << l;
+            EXPECT_EQ(gust::ground_passes(l, p, 4), expect4[p][l]) << "q 4 p " << p << " l " << l;
+        }
     }
 
+    // q = 2 with three levels; q = 4 with two (level 1: 8 x 4 cells).
+    for (const auto [levels, q] : {std::pair{3, 2}, std::pair{2, 4}}) {
     for (const int p : {0, 1, 2}) {
-        HCase c = hill3d(1);
+        HCase c = hill3d(1, levels, q);
         c.in.terrain.hierarchy_passes = p;
         c.make();
         // Level 0 is the run's own mesh: not smoothed.
         EXPECT_EQ(&c.h->z_phys_nd(0), &c.z);
         EXPECT_EQ(c.h->ground_passes(0), 0);
+        EXPECT_EQ(c.h->level_ratio(), q);
         for (int l = 1; l < c.h->num_levels(); ++l) {
             const int n = c.h->ground_passes(l);
-            EXPECT_EQ(n, p * ((1 << l) - 1));
-            const int nx = c.in.mesh.n_cell[0] >> l;
+            const int rl = (l == 1) ? q : q * q;
+            EXPECT_EQ(n, p * (rl - 1));
+            EXPECT_EQ(c.h->geom(l).Domain().length(0), c.in.mesh.n_cell[0] / rl) << "q " << q << " level " << l;
+            EXPECT_EQ(c.h->geom(l).Domain().length(1), c.in.mesh.n_cell[1] / rl) << "q " << q << " level " << l;
+            EXPECT_TRUE(c.h->boxArray(l) == amrex::coarsen(c.ba, amrex::IntVect(rl, rl, 1))) << "q " << q << " level " << l;
+            const int nx = c.in.mesh.n_cell[0] / rl;
             const double H = 150;
             const double e = max_ground_error(c.h->z_phys_nd(l), host_ground(c, l, n), nx);
             EXPECT_LT(e, tol(1e-12, 1e-4) * H) << "p " << p << " level " << l;
@@ -411,6 +427,7 @@ TEST (MeshHierarchy, GroundSmoothingPasses)
             }
             EXPECT_GT(max_ground_error(c.h->z_phys_nd(l), host_ground(c, l, n + 1), nx), 1e-3) << "level " << l;
         }
+    }
     }
 
     // Constant terrain: 37.5 m everywhere (exact in binary), non-periodic in x.
@@ -462,7 +479,8 @@ TEST (MeshHierarchy, GroundStepWarningIsLevelZerosOnly)
 TEST (MeshHierarchy, FreeStreamOnEveryLevel)
 {
     for (const int sm : {0, 1, 2}) {
-        HCase c = hill3d(sm);
+    for (const int q : {2, 4}) {
+        HCase c = hill3d(sm, q == 2 ? 3 : 2, q);
         c.make();
         for (int l = 0; l < c.h->num_levels(); ++l) {
             const double scale = 15.0 * c.h->geom(l).InvCellSize(0);
@@ -473,6 +491,7 @@ TEST (MeshHierarchy, FreeStreamOnEveryLevel)
         for (int l = 1; l < c.h->num_levels(); ++l) {
             EXPECT_GT(c.h->mesh(l).quality().max_ground_height, 50) << "level " << l;
         }
+    }
     }
 }
 
@@ -591,8 +610,8 @@ TEST (MeshHierarchy, InvalidLayoutsAbort)
         {{30, 16, 8}, 8, 3, 1, false, "mesh.hierarchy_levels = 3 needs mesh.n_cell x and y divisible by 2^2 = 4 (got 30 16)"},
         {{32, 18, 8}, 8, 3, 1, false, "mesh.hierarchy_levels = 3 needs mesh.n_cell x and y divisible by 2^2 = 4 (got 32 18)"},
         {{32, 16, 8}, 64, 6, 1, false, "mesh.hierarchy_levels = 6 needs mesh.n_cell x and y divisible by 2^5 = 32 (got 32 16)"},
-        {{32, 16, 8}, 2, 3, 1, false, "mesh.max_grid_size must be a multiple of 2^(mesh.hierarchy_levels - 1) = 4 in x and y (got 2 2)"},
-        {{32, 16, 8}, 6, 3, 1, false, "mesh.max_grid_size must be a multiple of 2^(mesh.hierarchy_levels - 1) = 4 in x and y (got 6 6)"},
+        {{32, 16, 8}, 2, 3, 1, false, "mesh.max_grid_size must be a multiple of mesh.hierarchy_ratio^(mesh.hierarchy_levels - 1) = 2^2 = 4 in x and y (got 2 2)"},
+        {{32, 16, 8}, 6, 3, 1, false, "mesh.max_grid_size must be a multiple of mesh.hierarchy_ratio^(mesh.hierarchy_levels - 1) = 2^2 = 4 in x and y (got 6 6)"},
         {{32, 16, 8}, 8, 0, 1, false, "mesh.hierarchy_levels must be an integer from 1 to 10 (got 0)"},
         {{32, 16, 8}, 8, 11, 1, false, "mesh.hierarchy_levels must be an integer from 1 to 10 (got 11)"},
         {{32, 16, 8}, 8, 3, -1, false, "terrain.hierarchy_passes must be an integer from 0 to 64 (got -1)"},
@@ -619,6 +638,50 @@ TEST (MeshHierarchy, InvalidLayoutsAbort)
         bool found = false;
         for (const auto& s : all) { found = found || s.rfind(k.expect, 0) == 0; }
         EXPECT_TRUE(found) << k.expect;
+    }
+
+    // mesh.hierarchy_ratio: 2 or 4, only with L > 1; the divisibility is by q^(L-1).
+    struct QCase { amrex::IntVect n; int mgs; int L; int q; bool given; const char* expect; };
+    const QCase qcases[] = {
+        {{32, 16, 8}, 8, 2, 3, true, "mesh.hierarchy_ratio must be 2 or 4 (got 3)"},
+        {{32, 16, 8}, 8, 2, 1, true, "mesh.hierarchy_ratio must be 2 or 4 (got 1)"},
+        {{32, 16, 8}, 8, 2, 8, true, "mesh.hierarchy_ratio must be 2 or 4 (got 8)"},
+        {{32, 16, 8}, 8, 1, 4, true, "mesh.hierarchy_ratio has no effect unless mesh.hierarchy_levels > 1"},
+        {{32, 16, 8}, 8, 1, 2, true, "mesh.hierarchy_ratio has no effect unless mesh.hierarchy_levels > 1"},
+        {{32, 18, 8}, 8, 2, 4, true, "mesh.hierarchy_levels = 2 needs mesh.n_cell x and y divisible by 4^1 = 4 (got 32 18)"},
+        {{32, 24, 8}, 32, 3, 4, true, "mesh.hierarchy_levels = 3 needs mesh.n_cell x and y divisible by 4^2 = 16 (got 32 24)"},
+        {{32, 16, 8}, 6, 2, 4, true, "mesh.max_grid_size must be a multiple of mesh.hierarchy_ratio^(mesh.hierarchy_levels - 1) = 4^1 = 4 in x and y (got 6 6)"},
+        {{16, 16, 8}, 16, 3, 4, true, "mesh.hierarchy_levels = 3 leaves the coarsest level 1 x 1 cells (mesh.n_cell 16 16)"},
+    };
+    for (const QCase& k : qcases) {
+        gust::MeshInputs mm = m;
+        mm.n_cell = k.n;
+        mm.max_grid_size = {k.mgs, k.mgs};
+        mm.hierarchy_levels = k.L;
+        mm.hierarchy_ratio = k.q;
+        mm.hierarchy_ratio_given = k.given;
+        const auto e = msgs(mm, gust::TerrainInputs{});
+        ASSERT_EQ(e.size(), 1u) << k.expect << (e.empty() ? std::string() : "; first: " + e[0]);
+        EXPECT_EQ(e[0].rfind(k.expect, 0), 0u) << e[0];
+    }
+    {
+        // Valid: q = 4 with two levels on 32 x 16 (level 1: 8 x 4), given or not with q = 2.
+        gust::MeshInputs mm = m;
+        mm.hierarchy_levels = 2;
+        mm.hierarchy_ratio = 4;
+        mm.hierarchy_ratio_given = true;
+        EXPECT_TRUE(msgs(mm, gust::TerrainInputs{}).empty());
+        mm.hierarchy_levels = 3;
+        mm.hierarchy_ratio = 2;
+        EXPECT_TRUE(msgs(mm, gust::TerrainInputs{}).empty());
+        // The q = 4 layout: boxes every level coarsens by 4.
+        mm.n_cell = amrex::IntVect(40, 24, 6);
+        mm.max_grid_size = {12, 8};
+        mm.hierarchy_levels = 2;
+        mm.hierarchy_ratio = 4;
+        const amrex::BoxArray b4 = gust::hierarchy_box_array(mm);
+        EXPECT_TRUE(b4.coarsenable(amrex::IntVect(4, 4, 1)));
+        EXPECT_EQ(b4.numPts(), 40L * 24 * 6);
     }
 
     // hierarchy_box_array: boxes of at most max_grid_size that every level

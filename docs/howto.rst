@@ -241,11 +241,20 @@ Jacobi; give the same settings there explicitly. The hill cases were measured at
 Then, depending on the case:
 
 - **Larger terrain meshes:** add grid sequencing. It needs ``mesh.n_cell`` and ``mesh.max_grid_size`` in x and y
-  divisible by :math:`2^{L-1}`:
+  divisible by :math:`q^{L-1}` (:math:`q` = ``mesh.hierarchy_ratio``, default 2):
 
   .. code-block:: text
 
      mesh.hierarchy_levels = 3
+     steady.sequencing     = 1
+
+  For two levels at refinement 4 4 1 instead of three at 2 2 1 (``n_cell`` and ``max_grid_size`` in x and y
+  divisible by 4):
+
+  .. code-block:: text
+
+     mesh.hierarchy_levels = 2
+     mesh.hierarchy_ratio  = 4
      steady.sequencing     = 1
 
 - **The geostrophic wind has u and v of opposite sign:** add ``steady.line_alternate = 1``.

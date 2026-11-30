@@ -1,0 +1,11 @@
+# Must abort (MeshHierarchy.InvalidLayoutsAbort at the application):
+# mesh.hierarchy_ratio = 4 with two levels needs n_cell x and y divisible by
+# 4 and mesh.max_grid_size a multiple of 4.
+mesh.n_cell = 32 30 8
+mesh.prob_hi = 3200. 3000. 800.
+mesh.max_grid_size = 6
+mesh.hierarchy_levels = 2
+mesh.hierarchy_ratio = 4
+
+io.write_plotfile   = 0
+io.write_checkpoint = 0

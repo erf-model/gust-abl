@@ -78,7 +78,7 @@ Inputs parse_inputs ()
 
     {
         amrex::ParmParse pp("mesh");
-        for (const char* key : {"dz0", "stretch_ratio", "zlevels_file", "hierarchy_levels"}) {
+        for (const char* key : {"dz0", "stretch_ratio", "zlevels_file", "hierarchy_levels", "hierarchy_ratio"}) {
             if (pp.contains(key) && pp.countval(key) != 1) {
                 in.parse_errors.emplace_back(std::string("mesh.") + key + " takes exactly one value");
             }
@@ -87,6 +87,7 @@ Inputs parse_inputs ()
         in.mesh.stretch_ratio_given = pp.query("stretch_ratio", in.mesh.stretch_ratio) != 0;
         pp.query("zlevels_file", in.mesh.zlevels_file);
         pp.query("hierarchy_levels", in.mesh.hierarchy_levels);
+        in.mesh.hierarchy_ratio_given = pp.query("hierarchy_ratio", in.mesh.hierarchy_ratio) != 0;
     }
 
     {
@@ -151,7 +152,7 @@ Inputs parse_inputs ()
     // A key given twice would silently take its last value.
     for (const auto& [ns, keys] : std::vector<std::pair<std::string, std::vector<std::string>>>{
              {"mesh", {"n_cell", "prob_lo", "prob_hi", "is_periodic", "max_grid_size", "dz0",
-                       "stretch_ratio", "zlevels_file", "hierarchy_levels"}},
+                       "stretch_ratio", "zlevels_file", "hierarchy_levels", "hierarchy_ratio"}},
              {"terrain", {"type", "file", "smoothing", "gamma_m", "hill_height", "hill_half_width",
                           "hill_shape", "idw_neighbors", "idw_power", "hierarchy_passes", "nest_blend_width",
                           "representation", "flat_height", "small_volfrac", "hybrid_half_width",

@@ -261,6 +261,14 @@ TEST (Sequencing, InputChecksNameTheirKeys)
     EXPECT_TRUE(gust::check_sequencing_options(ok, p, m).empty());
     m.hierarchy_levels = 5;
     EXPECT_TRUE(has(gust::check_sequencing_options(ok, p, m), "at least 2 cells in x and in y on the coarsest level"));
+    // mesh.hierarchy_ratio = 4: over two levels the coarsest is 8 x 4 (accepted);
+    // over three it is 2 x 1 (refused), as five levels of ratio 2.
+    m.hierarchy_ratio = 4;
+    m.hierarchy_levels = 2;
+    EXPECT_TRUE(gust::check_sequencing_options(ok, p, m).empty());
+    m.hierarchy_levels = 3;
+    EXPECT_TRUE(has(gust::check_sequencing_options(ok, p, m), "at least 2 cells in x and in y on the coarsest level"));
+    m.hierarchy_ratio = 2;
     for (const double d : {0.0, -1.0, 4.5, std::nan("")}) {
         SequencingOptions o = ok;
         o.drop_orders = static_cast<amrex::Real>(d);
