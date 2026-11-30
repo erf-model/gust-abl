@@ -14,8 +14,12 @@ hierarchy, and that invalid hierarchy inputs stop the run.
 | `inputs_mesh_steep_ridge_hierarchy` | The steep ridge of `Terrain_Mesh/inputs_mesh_steep_ridge` on 32 x 4 x 16 cells with three levels (32, 16 and 8 cells in x). |
 | `inputs_hierarchy_restart_first` | The Askervein mesh without a hierarchy; writes the checkpoint. |
 | `inputs_hierarchy_restart` | Restarts that checkpoint with three levels on another box layout. |
+| `inputs_hierarchy_restart_ratio4` | Restarts that checkpoint with two levels at `mesh.hierarchy_ratio = 4`. |
 | `inputs_abort_hierarchy` | n_cell not divisible by 4 for three levels, a box size not a multiple of 4, passes out of range: must stop. |
 | `inputs_abort_hierarchy_unused` | `terrain.hierarchy_passes` without a hierarchy: must stop. |
+| `inputs_abort_hierarchy_ratio` | `mesh.hierarchy_ratio = 3` (2 or 4 only): must stop. |
+| `inputs_abort_hierarchy_ratio4` | `mesh.hierarchy_ratio = 4` with two levels, n_cell y and the box size not multiples of 4: must stop. |
+| `inputs_abort_hierarchy_ratio_unused` | `mesh.hierarchy_ratio` without a hierarchy: must stop. |
 | `inputs_abort_hierarchy_tool` | A hierarchy given to the test-only `wall_distance` tool, which works on level 0 alone: must stop. |
 | `Gold/` | `askervein_hierarchy_mesh.json`, `askervein_hierarchy_p0_mesh.json`, `steep_ridge_hierarchy_mesh.json`, `askervein_hierarchy_level1_plt00000/`, `askervein_hierarchy_level2_plt00000/`. |
 
@@ -30,9 +34,11 @@ developers. The file is redistributed in this repository; nothing has to be down
 - `rt_askervein_hierarchy`, `rt_askervein_hierarchy_level1_matches`, `rt_askervein_hierarchy_level2_matches`
   (both precisions; the JSON check in double precision only).
 - `rt_hierarchy_restart_first` (2 ranks), `rt_hierarchy_restart` (3 ranks), `rt_hierarchy_restart_level1_matches`,
-  `rt_hierarchy_restart_level2_matches`.
+  `rt_hierarchy_restart_level2_matches`, `rt_hierarchy_restart_ratio4` (3 ranks),
+  `rt_hierarchy_restart_ratio4_matches`.
 - `rt_askervein_hierarchy_hint`, `rt_steep_ridge_hierarchy_quality` (double precision only).
-- `abort_hierarchy`, `abort_hierarchy_passes_unused`, `abort_hierarchy_tool`.
+- `abort_hierarchy`, `abort_hierarchy_passes_unused`, `abort_hierarchy_tool`, `abort_hierarchy_ratio`,
+  `abort_hierarchy_ratio4`, `abort_hierarchy_ratio_unused`.
 
 All carry the labels `regression;smoke`.
 
@@ -44,7 +50,8 @@ All carry the labels `regression;smoke`.
   the coarse-level hint.
 - Steep ridge: the report of every level with the STF and top warnings. No coarse-level hint: levels 1 and 2 cap
   no more than level 0.
-- Restart: the rebuilt levels 1 and 2 match the golds of `rt_askervein_hierarchy`.
+- Restart: the rebuilt levels 1 and 2 match the golds of `rt_askervein_hierarchy`. Restarted at ratio 4, level 1
+  (same cells and 3 passes) matches the level-2 gold.
 - Each abort message names its input.
 
 The golds were written by gust: they detect changes. The coarse grounds were checked against an independent

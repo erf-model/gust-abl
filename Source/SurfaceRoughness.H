@@ -24,7 +24,7 @@
 // image in a periodic direction, else the nearest domain column.
 //
 // Coarse levels (mesh.hierarchy_levels > 1): each coarse column covers
-// r x r level-0 columns (r = 2^l) and takes their geometric mean,
+// r x r level-0 columns (r = q^l, q = mesh.hierarchy_ratio) and takes their geometric mean,
 // z0_c = z0_ref exp(mean of ln(z0 / z0_ref)), z0_ref the level-0 map's
 // largest value. The log law depends on z0 through ln z0, so the mean is
 // taken on that scale (an arithmetic mean would follow the rough patches

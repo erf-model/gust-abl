@@ -2181,10 +2181,17 @@ Current tests
    * - ``rt_hierarchy_restart_first``, ``rt_hierarchy_restart``, ``rt_hierarchy_restart_level{1,2}_matches``
      - A checkpoint of the Askervein mesh written without a hierarchy (2 ranks), restarted with three levels on 3
        ranks: the rebuilt levels 1 and 2 against the golds of ``rt_askervein_hierarchy``.
+   * - ``rt_hierarchy_restart_ratio4``, ``rt_hierarchy_restart_ratio4_matches``
+     - The same checkpoint restarted with two levels at ``mesh.hierarchy_ratio = 4`` (3 ranks): level 1 has the cells
+       and the 3 smoothing passes of level 2 at ratio 2, so it is compared with the level-2 gold of
+       ``rt_askervein_hierarchy``.
    * - ``abort_hierarchy``, ``abort_hierarchy_passes_unused``, ``abort_hierarchy_tool``
      - ``MeshHierarchy.InvalidLayoutsAbort`` at the application: n_cell x not divisible by 4 for three levels, a box size not a multiple of 4
        and passes out of range; passes given without a hierarchy; a test-only tool (``wall_distance``) given a
        hierarchy. Each message names its input.
+   * - ``abort_hierarchy_ratio``, ``abort_hierarchy_ratio4``, ``abort_hierarchy_ratio_unused``
+     - ``mesh.hierarchy_ratio = 3``; ratio 4 with two levels, n_cell y = 30 and a box size of 6 (both valid at
+       ratio 2); the ratio given without a hierarchy. Each message names its input.
    * - ``abort_sequencing_range``, ``abort_sequencing_coarsest``, ``abort_sequencing_unused``, ``abort_sequencing_value``, ``abort_sequencing_no_stage``
      - Grid sequencing's inputs at the application (the truly neutral hill deck with overrides): a loose drop of 9
        orders against the strict 8, a monitor tolerance of 1 and sequencing without a hierarchy, all three named
@@ -3993,14 +4000,17 @@ GoogleTest suite
        every level's z-levels equal level 0's bit for bit, with the same nz and z extent and x, y halved per level;
        on flat ground every node of every level sits at its z-level exactly.
    * - ``MeshHierarchy.GroundSmoothingPasses``
-     - The pass counts :math:`p(2^l - 1)` pinned for p = 0 to 3 and l = 0 to 4; for p = 0, 1, 2 every coarse ground
+     - The pass counts :math:`p(q^l - 1)` pinned for p = 0 to 3, l = 0 to 4 and q = 2, 4; for three levels at
+       q = 2 and two at q = 4, each level's domain, box array (level 0's coarsened by :math:`q^l`) and
+       ``level_ratio`` are checked; for p = 0, 1, 2 every coarse ground
        of the hill mesh (non-periodic x, periodic y, 8 boxes) equals an independent host rebuild (injection, then
        that many passes, β = 1/8, in double precision) to 1e-12 of the hill height and differs from one pass more
        or fewer by more than 1 mm; level 0 is the run's own mesh; a constant 37.5 m ground is unchanged on every
        level, bit for bit, ghost nodes included.
    * - ``MeshHierarchy.FreeStreamOnEveryLevel``
      - Free-stream preservation on every level for BTF, STF and Sullivan: the metric divergence of a uniform (10, 5)
-       m/s wind below 1e-12 of :math:`(|U| + |V|)/\Delta x` of the level; the coarse grounds are not flat.
+       m/s wind below 1e-12 of :math:`(|U| + |V|)/\Delta x` of the level; the coarse grounds are not flat. Run at
+       ``mesh.hierarchy_ratio`` 2 and 4.
    * - ``MeshHierarchy.FlatTerrainColumnsAgree``
      - Flat terrain, three levels (16 × 8, 8 × 4, 4 × 2 × 24 cells, stretched): (a) each level's own Poisson solver
        gives the same φ column for a right-hand side in z alone; (b) the full residual of a conventionally neutral
@@ -4013,7 +4023,9 @@ GoogleTest suite
        the cells, a box size not a multiple of the coarsening, levels 0 and 11, passes −1 and 65, passes without a
        hierarchy), and ``validate`` reports it; ``hierarchy_box_array`` gives boxes of at most
        ``max_grid_size`` that coarsen exactly and span the column; a level 0 laid out by ``make_box_array`` with boxes
-       of 6 cells is refused, naming ``mesh.max_grid_size``.
+       of 6 cells is refused, naming ``mesh.max_grid_size``. At ``mesh.hierarchy_ratio``: 1, 3 and 8 refused; the
+       ratio given with one level refused; ratio 4 layouts that ratio 2 accepts (n_cell 32 × 18 with two levels, a
+       box size of 6, 32 × 24 with three levels) refused with the :math:`4^{L-1}` in the message.
    * - ``MeshHierarchy.GatheredLevelEqualsDistributed``
      - A level gathered onto one box equals the distributed level (8 boxes) bit for bit: node heights with ghost
        nodes, ``detJ``, the three face areas, ``z_cc`` and the quality report, for BTF and STF, on 1, 2 and 4 ranks.
@@ -4026,6 +4038,11 @@ GoogleTest suite
        (2e-5 in single precision).
        Over the hill the test checks that the coarse areas are not sums of the fine ones and that J varies within
        a coarse cell, so the weights matter. 1, 2 and 4 ranks (6 boxes: uneven on 4).
+   * - ``Transfer.RatioFourIsRatioTwoWithoutTheMiddleLevel``
+     - Over the hill, two levels at ratio 4 against three at ratio 2 (same level 0): the ratio-4 level 1 has level
+       2's box array and 3 passes, and its node heights and ``detJ`` equal level 2's bit for bit; restriction
+       0 → 1 equals 0 → 2, and ``prolong_fields`` and ``prolong_state`` from it into level 0 equal those from level
+       2, bit for bit.
    * - ``Transfer.ProlongationAndProjectionIsDivergenceFree``
      - Prolongation of a smooth level-1 state onto level 0 (inflow, outflow, surface layer, slip top, periodic y),
        flat and over the hill, with ``gmres_mlmg`` and ``gmres_fft``: the divergence after the projection is below

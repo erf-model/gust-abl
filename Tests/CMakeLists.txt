@@ -1235,7 +1235,7 @@ gust_add_test(NAME abort_sequencing_range NP 1 LABELS "regression;smoke"
                       steady.sequencing_cfl_start=previous ${GUST_TEST_AMREX_FLAGS})
 gust_add_test(NAME abort_sequencing_coarsest NP 1 LABELS "regression;smoke"
               PREFIX ${EXPECT_ABORT}
-                     "steady\\.sequencing = 1 needs at least 2 cells in x and in y on the coarsest level: mesh\\.n_cell x and y / 2\\^\\(mesh\\.hierarchy_levels - 1\\) = 4 1" --
+                     "steady\\.sequencing = 1 needs at least 2 cells in x and in y on the coarsest level: mesh\\.n_cell x and y / mesh\\.hierarchy_ratio\\^\\(mesh\\.hierarchy_levels - 1\\) = 4 1" --
               COMMAND $<TARGET_FILE:gust> ${HILL3D_NEUTRAL_CASE}/inputs_steady_hill3d_neutral steady.sequencing=1
                       mesh.hierarchy_levels=5 "mesh.n_cell=64 16 16" ${GUST_TEST_AMREX_FLAGS})
 gust_add_test(NAME abort_sequencing_unused NP 1 LABELS "regression;smoke"
@@ -1556,6 +1556,16 @@ foreach(lev 1 2)
                   COMMAND ${FCOMPARE} --rel_tol ${FCOMPARE_RTOL} hier_restart_plt_level${lev}_00000
                           ${HIERARCHY_CASE}/Gold/askervein_hierarchy_level${lev}_plt00000)
 endforeach()
+# The same checkpoint restarted with two levels at mesh.hierarchy_ratio = 4:
+# level 1 is level 2 of the ratio-2 hierarchy (same cells, same passes).
+gust_add_test(NAME rt_hierarchy_restart_ratio4 NP 3 LABELS "regression;smoke" RUN_DIR ${HRS_DIR}
+              FIXTURES_REQUIRED hierarchy_restart_first FIXTURES_SETUP hierarchy_restart_ratio4
+              COMMAND $<TARGET_FILE:gust> ${HIERARCHY_CASE}/inputs_hierarchy_restart_ratio4
+                      terrain.file=${PROJECT_SOURCE_DIR}/extern_erf/askervein.txt ${GUST_TEST_AMREX_FLAGS})
+gust_add_test(NAME rt_hierarchy_restart_ratio4_matches NP 1 LABELS "regression;smoke"
+              RUN_DIR ${HRS_DIR} FIXTURES_REQUIRED hierarchy_restart_ratio4
+              COMMAND ${FCOMPARE} --rel_tol ${FCOMPARE_RTOL} hier_restart_q4_plt_level1_00000
+                      ${HIERARCHY_CASE}/Gold/askervein_hierarchy_level2_plt00000)
 if(GUST_PRECISION STREQUAL "DOUBLE")
     # The same mesh with unsmoothed coarse grounds: the coarse
     # levels cap STF more than level 0 and the report gives the hint.
@@ -1577,7 +1587,7 @@ endif()
 gust_add_test(NAME abort_hierarchy NP 1 LABELS "regression;smoke"
               PREFIX ${EXPECT_ABORT}
                      "mesh\\.hierarchy_levels = 3 needs mesh\\.n_cell x and y divisible by 2\\^2 = 4 \\(got 30 32\\)"
-                     "mesh\\.max_grid_size must be a multiple of 2\\^\\(mesh\\.hierarchy_levels - 1\\) = 4"
+                     "mesh\\.max_grid_size must be a multiple of mesh\\.hierarchy_ratio\\^\\(mesh\\.hierarchy_levels - 1\\) = 2\\^2 = 4"
                      "terrain\\.hierarchy_passes must be an integer from 0 to 64 \\(got -1\\)" --
               COMMAND $<TARGET_FILE:gust> ${HIERARCHY_CASE}/inputs_abort_hierarchy
                       ${GUST_TEST_AMREX_FLAGS})
@@ -1585,6 +1595,21 @@ gust_add_test(NAME abort_hierarchy_passes_unused NP 1 LABELS "regression;smoke"
               PREFIX ${EXPECT_ABORT}
                      "terrain\\.hierarchy_passes has no effect unless mesh\\.hierarchy_levels > 1" --
               COMMAND $<TARGET_FILE:gust> ${HIERARCHY_CASE}/inputs_abort_hierarchy_unused
+                      ${GUST_TEST_AMREX_FLAGS})
+# mesh.hierarchy_ratio: 2 or 4 only, divisibility by 4^(L-1), and no effect with one level.
+gust_add_test(NAME abort_hierarchy_ratio NP 1 LABELS "regression;smoke"
+              PREFIX ${EXPECT_ABORT} "mesh\\.hierarchy_ratio must be 2 or 4 \\(got 3\\)" --
+              COMMAND $<TARGET_FILE:gust> ${HIERARCHY_CASE}/inputs_abort_hierarchy_ratio
+                      ${GUST_TEST_AMREX_FLAGS})
+gust_add_test(NAME abort_hierarchy_ratio4 NP 1 LABELS "regression;smoke"
+              PREFIX ${EXPECT_ABORT}
+                     "mesh\\.hierarchy_levels = 2 needs mesh\\.n_cell x and y divisible by 4\\^1 = 4 \\(got 32 30\\)"
+                     "mesh\\.max_grid_size must be a multiple of mesh\\.hierarchy_ratio\\^\\(mesh\\.hierarchy_levels - 1\\) = 4\\^1 = 4" --
+              COMMAND $<TARGET_FILE:gust> ${HIERARCHY_CASE}/inputs_abort_hierarchy_ratio4
+                      ${GUST_TEST_AMREX_FLAGS})
+gust_add_test(NAME abort_hierarchy_ratio_unused NP 1 LABELS "regression;smoke"
+              PREFIX ${EXPECT_ABORT} "mesh\\.hierarchy_ratio has no effect unless mesh\\.hierarchy_levels > 1" --
+              COMMAND $<TARGET_FILE:gust> ${HIERARCHY_CASE}/inputs_abort_hierarchy_ratio_unused
                       ${GUST_TEST_AMREX_FLAGS})
 # A test-only tool works on level 0 alone and refuses a hierarchy.
 gust_add_test(NAME abort_hierarchy_tool NP 1 LABELS "regression;smoke"

@@ -725,6 +725,90 @@ TEST (Transfer, GatheredLevelEqualsDistributed)
 }
 
 // ---------------------------------------------------------------------------
+// mesh.hierarchy_ratio = 4: a two-level hierarchy (4 4 1) is the three-level
+// one (2 2 1) without its middle level. Over the hill, on the same level-0
+// layout and ranks, level 1 of the q = 4 hierarchy equals level 2 of the
+// q = 2 one bit for bit: the ground is injected at the same nodes (every 4th)
+// and smoothed by the same p (4 - 1) = 3 passes, so the node heights, detJ
+// and the transfers 0 <-> 1 (q = 4) and 0 <-> 2 (q = 2) are identical:
+// restriction, interpolation and the whole prolongation into level 0.
+TEST (Transfer, RatioFourIsRatioTwoWithoutTheMiddleLevel)
+{
+    TCase a = case_inputs(false, true, true);
+    a.make();
+    TCase b = case_inputs(false, true, true);
+    b.in.mesh.hierarchy_levels = 2;
+    b.in.mesh.hierarchy_ratio = 4;
+    b.in.mesh.hierarchy_ratio_given = true;
+    b.make(0, &a.dm);
+    ASSERT_EQ(b.h->num_levels(), 2);
+    ASSERT_TRUE(b.ba == a.ba);
+    ASSERT_TRUE(b.h->boxArray(1) == a.h->boxArray(2));
+    ASSERT_EQ(b.h->ground_passes(1), a.h->ground_passes(2));
+    ASSERT_EQ(b.h->ground_passes(1), 3);
+    using gust::test::count_bit_differences;
+    EXPECT_EQ(count_bit_differences(b.h->z_phys_nd(1), a.h->z_phys_nd(2), gust::ngrow_nodal), 0);
+    EXPECT_EQ(count_bit_differences(b.h->mesh(1).detJ, a.h->mesh(2).detJ, 0), 0);
+    // The coarse ground is not level 0's (the comparison is not of flat grounds).
+    EXPECT_GT(b.h->mesh(1).quality().max_ground_height, 50);
+    auto diffs = [] (const gust::State& qa, const gust::State& qb) {
+        long n = 0;
+        const amrex::MultiFab* fa[6] = {&qa.u, &qa.v, &qa.w, &qa.theta, &qa.tke, &qa.p};
+        const amrex::MultiFab* fb[6] = {&qb.u, &qb.v, &qb.w, &qb.theta, &qb.tke, &qb.p};
+        for (int f = 0; f < 6; ++f) { n += count_bit_differences(*fb[f], *fa[f], 0); }
+        return n;
+    };
+    {
+        gust::State fa, fb, ca, cb;
+        define_level(a, 0, fa);
+        define_level(b, 0, fb);
+        define_level(a, 2, ca);
+        define_level(b, 1, cb);
+        smooth_state(a, 0, fa);
+        smooth_state(b, 0, fb);
+        gust::restrict_state(*a.h, 0, fa, 2, ca);
+        gust::restrict_state(*b.h, 0, fb, 1, cb);
+        EXPECT_EQ(diffs(ca, cb), 0) << "restriction";
+    }
+    {
+        gust::State fa, fb, ca, cb;
+        define_level(a, 0, fa);
+        define_level(b, 0, fb);
+        define_level(a, 2, ca);
+        define_level(b, 1, cb);
+        smooth_state(a, 2, ca);
+        smooth_state(b, 1, cb);
+        gust::prolong_fields(*a.h, 2, ca, 0, fa);
+        gust::prolong_fields(*b.h, 1, cb, 0, fb);
+        EXPECT_EQ(diffs(fa, fb), 0) << "interpolation";
+        // Not vacuous: the interpolated field varies.
+        EXPECT_GT(fa.theta.max(0) - fa.theta.min(0), 1e-3);
+    }
+    {
+        gust::State fa, fb, ca, cb;
+        define_level(a, 0, fa);
+        define_level(b, 0, fb);
+        define_level(a, 2, ca);
+        define_level(b, 1, cb);
+        smooth_state(a, 2, ca);
+        smooth_state(b, 1, cb);
+        gust::BoundaryInputs bin;
+        bin.face = {FaceType::inflow, FaceType::periodic, FaceType::surface_layer, FaceType::outflow, FaceType::periodic,
+                    FaceType::slip_wall};
+        const gust::SurfaceLayerOptions so;
+        const gust::BuoyancyOptions buoy;
+        const gust::BoundaryConditions bca(bin, a.geom, a.mesh, gust::CoriolisOptions{});
+        const gust::BoundaryConditions bcb(bin, b.geom, b.mesh, gust::CoriolisOptions{});
+        gust::PoissonOptions popt;
+        auto sa = a.h->make_poisson(0, popt);
+        auto sb = b.h->make_poisson(0, popt);
+        gust::prolong_state(*a.h, 2, ca, 0, fa, bca, &so, buoy, *sa, amrex::Real(1e-6));
+        gust::prolong_state(*b.h, 1, cb, 0, fb, bcb, &so, buoy, *sb, amrex::Real(1e-6));
+        EXPECT_EQ(diffs(fa, fb), 0) << "prolong_state";
+    }
+}
+
+// ---------------------------------------------------------------------------
 // restrict_state and prolong_fields set the target State's
 // node heights (ghost nodes included) to its level's, bit for bit, whatever
 // they held before. Over the hill, where the levels' grounds differ.

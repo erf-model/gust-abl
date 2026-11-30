@@ -522,7 +522,7 @@ std::string run_domain (const DomainRole& role)
         // with sequencing also against every coarse level's boxes.
         std::string lay = check_line_overlap_layout(ba, sopt.line_overlap);
         for (int l = 1; sequencing && lay.empty() && l < in.mesh.hierarchy_levels; ++l) {
-            const int r = hierarchy_ratio(l);
+            const int r = hierarchy_ratio(l, in.mesh.hierarchy_ratio);
             lay = check_line_overlap_layout(amrex::BoxArray(ba).coarsen(amrex::IntVect(AMREX_D_DECL(r, r, 1))), sopt.line_overlap);
             if (!lay.empty()) { lay += " (on grid hierarchy level " + std::to_string(l) + ", steady.sequencing = 1)"; }
         }

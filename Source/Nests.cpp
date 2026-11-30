@@ -246,6 +246,8 @@ MeshInputs nest_mesh (const NestSpec& nest, const MeshInputs& outer)
         m.is_periodic[d] = (outer.is_periodic[d] != 0 && o == 0 && e == outer.n_cell[d]) ? 1 : 0;
     }
     m.hierarchy_levels = 1;
+    m.hierarchy_ratio = 2;
+    m.hierarchy_ratio_given = false;
     return m;
 }
 

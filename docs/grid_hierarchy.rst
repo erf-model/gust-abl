@@ -11,12 +11,19 @@ Coarse levels
 -------------
 
 ``mesh.hierarchy_levels`` = :math:`L > 1` adds :math:`L - 1` coarser meshes of the same domain.
+``mesh.hierarchy_ratio`` = :math:`q` (2 or 4, default 2) is the coarsening from one level to the next in x and y:
+``mesh.hierarchy_levels = 3`` with :math:`q = 2` makes levels 1 and 2 two and four times coarser than level 0
+(refinement 2 2 1), and ``mesh.hierarchy_levels = 2`` with :math:`q = 4` makes one level four times coarser
+(refinement 4 4 1). The coarsest level is the same grid in both. With 4 4 1 there is no middle level: level 0
+starts from the coarsest, more smoothed solution, prolonged by 4 in one step. On the ``Truly_Neutral_Hill_3D``
+restart deck (32 x 32 cells, 2 ranks, four orders of residual drop) level 0 took 2699 iterations after 2 2 1
+and 2754 after 4 4 1, against 3494 without sequencing.
 
-- **Horizontal coarsening only.** Level :math:`l` has :math:`n_x/2^l \times n_y/2^l` cells. The vertical levels are
+- **Horizontal coarsening only.** Level :math:`l` has :math:`n_x/q^l \times n_y/q^l` cells. The vertical levels are
   never coarsened: every level has the vertical levels of level 0, so the first cell and the wall model are the same
   on all levels.
 - **Smoothed ground.** The ground of level :math:`l` is level 0's ground sampled at its nodes, then smoothed on
-  level :math:`l`'s own grid by :math:`n_l = p\,(2^l - 1)` passes of the filter
+  level :math:`l`'s own grid by :math:`n_l = p\,(q^l - 1)` passes of the filter
 
   .. math::
 
@@ -27,22 +34,22 @@ Coarse levels
   terrain relief; on the Askervein test mesh the relief is 124, 108 and 63 m on levels 0, 1 and 2.
 - **Own mesh.** Each level follows its own ground with the run's ``terrain.smoothing`` and ``terrain.gamma_m``, and
   computes its own metrics and Poisson solvers.
-- **Same ranks.** Level :math:`l`'s boxes are level 0's boxes coarsened by :math:`(2^l, 2^l, 1)`, on the same MPI
-  ranks. For this, ``mesh.n_cell`` and ``mesh.max_grid_size`` in x and y must be divisible by :math:`2^{L-1}`, and
+- **Same ranks.** Level :math:`l`'s boxes are level 0's boxes coarsened by :math:`(q^l, q^l, 1)`, on the same MPI
+  ranks. For this, ``mesh.n_cell`` and ``mesh.max_grid_size`` in x and y must be divisible by :math:`q^{L-1}`, and
   level 0 is laid out so that every level coarsens it exactly. That layout can differ from the one without a
   hierarchy, so a level-0 result can differ from an :math:`L = 1` run in the last bits.
-- **Restart.** The coarse levels are rebuilt from level 0. ``mesh.hierarchy_levels`` and
-  ``terrain.hierarchy_passes`` may change across a restart.
+- **Restart.** The coarse levels are rebuilt from level 0. ``mesh.hierarchy_levels``,
+  ``mesh.hierarchy_ratio`` and ``terrain.hierarchy_passes`` may change across a restart.
 
-**Coarse cells over steep terrain.** The horizontal cell size doubles per level while the vertical size does not, so
-the aspect ratio doubles too. The run prints a mesh-quality report per level. If STF smoothing is limited on a coarse
+**Coarse cells over steep terrain.** The horizontal cell size grows by :math:`q` per level while the vertical size
+does not, so the aspect ratio grows by :math:`q` too. The run prints a mesh-quality report per level. If STF smoothing is limited on a coarse
 level, the report suggests raising ``terrain.hierarchy_passes``, lowering ``terrain.gamma_m`` or using fewer levels.
 
 Transfer operators
 ------------------
 
 Two operators move a solution between a fine level :math:`l_f` and a coarse level :math:`l_c`, with ratio
-:math:`r = 2^{l_c - l_f}` in x and y. Since z is never coarsened, both work level by level in the vertical. Grid sequencing uses the prolongation;
+:math:`r = q^{l_c - l_f}` in x and y. Since z is never coarsened, both work level by level in the vertical. Grid sequencing uses the prolongation;
 the solver does not call the restriction, which the transfer unit tests keep as the reference the prolongation is
 checked against.
 

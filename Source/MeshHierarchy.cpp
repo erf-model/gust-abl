@@ -54,34 +54,52 @@ std::string join_errors (const std::vector<std::string>& err)
 
 } // namespace
 
-int hierarchy_ratio (int level)
+bool valid_hierarchy_ratio (int q)
+{
+    return q == 2 || q == 4;
+}
+
+int hierarchy_ratio (int level, int q)
 {
     if (level < 0 || level >= kMaxHierarchyLevels) {
         amrex::Abort("gust: hierarchy level " + std::to_string(level) + " outside [0, "
                      + std::to_string(kMaxHierarchyLevels - 1) + "] (mesh.hierarchy_levels)");
     }
-    return 1 << level;
+    if (!valid_hierarchy_ratio(q)) {
+        amrex::Abort("gust: mesh.hierarchy_ratio must be 2 or 4 (got " + std::to_string(q) + ")");
+    }
+    int r = 1;
+    for (int l = 0; l < level; ++l) { r *= q; }
+    return r;
 }
 
-int ground_passes (int level, int passes_per_level)
+int ground_passes (int level, int passes_per_level, int q)
 {
-    return passes_per_level * (hierarchy_ratio(level) - 1);
+    return passes_per_level * (hierarchy_ratio(level, q) - 1);
 }
 
 std::vector<std::string> check_hierarchy_inputs (const MeshInputs& mesh, const TerrainInputs& terrain)
 {
     std::vector<std::string> err;
     const int L = mesh.hierarchy_levels;
+    const int q = mesh.hierarchy_ratio;
+    const bool q_ok = valid_hierarchy_ratio(q);
+    if (!q_ok) {
+        err.emplace_back("mesh.hierarchy_ratio must be 2 or 4 (got " + std::to_string(q) + ")");
+    }
+    if (mesh.hierarchy_ratio_given && L == 1) {
+        err.emplace_back("mesh.hierarchy_ratio has no effect unless mesh.hierarchy_levels > 1");
+    }
     if (L < 1 || L > kMaxHierarchyLevels) {
         err.emplace_back("mesh.hierarchy_levels must be an integer from 1 to " + std::to_string(kMaxHierarchyLevels)
                          + " (got " + std::to_string(L) + ")");
-    } else if (L > 1) {
-        const int r = 1 << (L - 1);
+    } else if (L > 1 && q_ok) {
+        const int r = hierarchy_ratio(L - 1, q);
+        const std::string qs = std::to_string(q) + "^" + std::to_string(L - 1) + " = " + std::to_string(r);
         const int nx = mesh.n_cell[0], ny = mesh.n_cell[1];
         if (nx >= 1 && ny >= 1 && (nx % r != 0 || ny % r != 0)) {
-            err.emplace_back("mesh.hierarchy_levels = " + std::to_string(L) + " needs mesh.n_cell x and y divisible by 2^"
-                             + std::to_string(L - 1) + " = " + std::to_string(r) + " (got " + std::to_string(nx) + " "
-                             + std::to_string(ny) + ")");
+            err.emplace_back("mesh.hierarchy_levels = " + std::to_string(L) + " needs mesh.n_cell x and y divisible by "
+                             + qs + " (got " + std::to_string(nx) + " " + std::to_string(ny) + ")");
         }
         if (nx >= 1 && ny >= 1 && nx % r == 0 && ny % r == 0 && nx / r == 1 && ny / r == 1) {
             // AMReX's FFT (the Poisson preconditioner) needs two directions
@@ -90,8 +108,8 @@ std::vector<std::string> check_hierarchy_inputs (const MeshInputs& mesh, const T
                              + std::to_string(nx) + " " + std::to_string(ny) + "); use fewer levels");
         }
         if (mesh.max_grid_size[0] % r != 0 || mesh.max_grid_size[1] % r != 0) {
-            err.emplace_back("mesh.max_grid_size must be a multiple of 2^(mesh.hierarchy_levels - 1) = " + std::to_string(r)
-                             + " in x and y (got " + std::to_string(mesh.max_grid_size[0]) + " "
+            err.emplace_back("mesh.max_grid_size must be a multiple of mesh.hierarchy_ratio^(mesh.hierarchy_levels - 1) = "
+                             + qs + " in x and y (got " + std::to_string(mesh.max_grid_size[0]) + " "
                              + std::to_string(mesh.max_grid_size[1]) + "): every box holds whole cells of the coarsest level");
         }
     }
@@ -114,7 +132,7 @@ amrex::BoxArray hierarchy_box_array (const MeshInputs& mesh)
     TerrainInputs none;
     const auto err = check_hierarchy_inputs(mesh, none);
     if (!err.empty()) { amrex::Abort(join_errors(err)); }
-    const int r = hierarchy_ratio(L - 1);
+    const int r = hierarchy_ratio(L - 1, mesh.hierarchy_ratio);
     const amrex::IntVect rv(r, r, 1);
     const amrex::Box domain(amrex::IntVect(0), mesh.n_cell - 1);
     amrex::BoxArray ba(amrex::coarsen(domain, rv));
@@ -148,7 +166,7 @@ void inject_ground (const amrex::MultiFab& z_fine, int r, amrex::MultiFab& z_coa
 
 MeshHierarchy::MeshHierarchy (const Inputs& in, const amrex::Geometry& geom, const amrex::MultiFab& z_phys_nd,
                               const Mesh& mesh, int gather_from)
-    : m_levels(in.mesh.hierarchy_levels), m_passes(in.terrain.hierarchy_passes),
+    : m_levels(in.mesh.hierarchy_levels), m_ratio(in.mesh.hierarchy_ratio), m_passes(in.terrain.hierarchy_passes),
       m_geom0(&geom), m_z0(&z_phys_nd), m_mesh0(&mesh)
 {
     const auto err = check_hierarchy_inputs(in.mesh, in.terrain);
@@ -166,9 +184,9 @@ MeshHierarchy::MeshHierarchy (const Inputs& in, const amrex::Geometry& geom, con
     if (!(z_phys_nd.boxArray() == amrex::convert(ba0, amrex::IntVect(1))) || !(z_phys_nd.DistributionMap() == dm0)) {
         amrex::Abort("gust: MeshHierarchy: z_phys_nd is not on the mesh's layout");
     }
-    const int rmax = hierarchy_ratio(m_levels - 1);
+    const int rmax = hierarchy_ratio(m_levels - 1, m_ratio);
     if (!ba0.coarsenable(amrex::IntVect(rmax, rmax, 1))) {
-        amrex::Abort("gust: mesh.max_grid_size: the level-0 boxes do not coarsen by 2^(mesh.hierarchy_levels - 1) = "
+        amrex::Abort("gust: mesh.max_grid_size: the level-0 boxes do not coarsen by mesh.hierarchy_ratio^(mesh.hierarchy_levels - 1) = "
                      + std::to_string(rmax) + " in x and y (lay level 0 out with hierarchy_box_array)");
     }
     for (int b = 0; b < ba0.size(); ++b) {
@@ -179,13 +197,13 @@ MeshHierarchy::MeshHierarchy (const Inputs& in, const amrex::Geometry& geom, con
 
     for (int l = 1; l < m_levels; ++l) {
         auto lev = std::make_unique<Level>();
-        const int r = hierarchy_ratio(l);
+        const int r = hierarchy_ratio(l, m_ratio);
         const amrex::IntVect rv(r, r, 1);
         const amrex::Box dom = amrex::coarsen(dom0, rv);
         lev->geom.define(dom, geom.ProbDomain(), geom.Coord(), geom.isPeriodic());
         lev->ba = amrex::coarsen(ba0, rv);
         lev->dm = dm0;
-        lev->passes = gust::ground_passes(l, m_passes);
+        lev->passes = gust::ground_passes(l, m_passes, m_ratio);
         // Placed before the build, so that ERF's STF note (which names its own
         // level 0 for every level) follows the level it is about.
         amrex::Print() << "gust: grid hierarchy: building level " << l << " (" << dom.length(0) << " x "
@@ -291,9 +309,9 @@ std::string MeshHierarchy::quality_report () const
     std::ostringstream os;
     char line[256];
     std::snprintf(line, sizeof(line),
-                  "gust: grid hierarchy: %d levels, x and y coarsened by 2 per level, the same %d layers (%d "
+                  "gust: grid hierarchy: %d levels, x and y coarsened by %d per level, the same %d layers (%d "
                   "z-levels) on every level, terrain.hierarchy_passes = %d\n",
-                  m_levels, geom(0).Domain().length(2), geom(0).Domain().length(2) + 1, m_passes);
+                  m_levels, m_ratio, geom(0).Domain().length(2), geom(0).Domain().length(2) + 1, m_passes);
     os << line;
     for (int l = 1; l < m_levels; ++l) {
         const amrex::Box& d = geom(l).Domain();
@@ -321,7 +339,7 @@ std::string MeshHierarchy::quality_report () const
         if (capped > capped0) {
             os << "WARNING: hierarchy level " << l << ": the STF smoothing stopped early at " << capped
                << " levels, more than level 0's " << capped0 << "; raise terrain.hierarchy_passes, "
-               << "lower terrain.gamma_m or lower mesh.hierarchy_levels\n";
+               << "lower terrain.gamma_m, lower mesh.hierarchy_levels or lower mesh.hierarchy_ratio\n";
         }
     }
     os << "gust: grid hierarchy summary\n";

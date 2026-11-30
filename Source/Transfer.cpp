@@ -29,7 +29,7 @@ void check_levels (const char* op, const MeshHierarchy& h, int lf, int lc)
         amrex::Abort(std::string("gust: ") + op + ": the levels must satisfy 0 <= fine (" + std::to_string(lf)
                      + ") < coarse (" + std::to_string(lc) + ") < " + std::to_string(h.num_levels()));
     }
-    const amrex::IntVect ratio(hierarchy_ratio(lc - lf), hierarchy_ratio(lc - lf), 1);
+    const amrex::IntVect ratio(hierarchy_ratio(lc - lf, h.level_ratio()), hierarchy_ratio(lc - lf, h.level_ratio()), 1);
     if (!h.boxArray(lf).coarsenable(ratio)) {
         amrex::Abort(std::string("gust: ") + op + ": level " + std::to_string(lf) + "'s boxes do not coarsen by "
                      + std::to_string(ratio[0]));
@@ -159,7 +159,7 @@ void restrict_state (const MeshHierarchy& h, int lf, const State& fine, int lc, 
     check_state(op, "coarse", coarse, h, lc);
     check_operator_field(op, "fine.u", fine.u, Loc::xface, h.mesh(lf), 1);
     check_operator_field(op, "fine.v", fine.v, Loc::yface, h.mesh(lf), 1);
-    const int r = hierarchy_ratio(lc - lf);
+    const int r = hierarchy_ratio(lc - lf, h.level_ratio());
     amrex::MultiFab::Copy(coarse.z_phys_nd, h.z_phys_nd(lc), 0, 0, 1, ngrow_nodal);
     const Mesh& mf = h.mesh(lf);
     const Mesh& mc = h.mesh(lc);
@@ -222,7 +222,7 @@ void prolong_fields (const MeshHierarchy& h, int lc, const State& coarse, int lf
     check_levels(op, h, lf, lc);
     check_state(op, "coarse", coarse, h, lc);
     check_state(op, "fine", fine, h, lf);
-    const int r = hierarchy_ratio(lc - lf);
+    const int r = hierarchy_ratio(lc - lf, h.level_ratio());
     const amrex::Geometry& gf = h.geom(lf);
     const amrex::Geometry& gc = h.geom(lc);
     const Axis cx = make_axis(gf, gc, 0, r, false), cy = make_axis(gf, gc, 1, r, false);

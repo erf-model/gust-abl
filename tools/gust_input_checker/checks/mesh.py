@@ -8,8 +8,9 @@ check_sequencing_options):
 - mesh.stretch_ratio without mesh.dz0 > 0; mesh.zlevels_file with mesh.dz0;
   mesh.dz0 above prob_hi z / n_cell z when no ratio is given;
 - mesh.hierarchy_levels = L > 1 with n_cell or max_grid_size in x, y not
-  divisible by 2^(L-1), or a coarsest level of 1 x 1 cells;
-  terrain.hierarchy_passes with one level;
+  divisible by q^(L-1) (q = mesh.hierarchy_ratio, 2 or 4), or a coarsest
+  level of 1 x 1 cells; terrain.hierarchy_passes or mesh.hierarchy_ratio
+  with one level;
 - steady.sequencing = 1 with one level, with a coarsest level of fewer than
   2 cells in x or y, with sequencing_drop_orders above residual_drop_orders,
   or with sequencing_cfl_start = previous and sequencing_hold = 1; the
@@ -133,8 +134,9 @@ class HierarchyChecker(Checker):
     def run(self):
         c = self.ctx
         L, n, mg = c.levels, c.n_cell, c.max_grid
-        r = 2 ** (L - 1)
-        if L > 1 and n:
+        # r is None for a mesh.hierarchy_ratio GUST refuses: GUST then skips the layout checks too.
+        r = None if c.level_ratio is None else c.level_ratio ** (L - 1)
+        if L > 1 and n and r is not None:
             for d, name in ((0, "x"), (1, "y")):
                 if n[d] % r != 0:
                     self.error("mesh.n_cell", "GUST stops: mesh.n_cell %s = %d is not divisible by %d "
@@ -152,6 +154,8 @@ class HierarchyChecker(Checker):
                           % (L, n[0] // r, n[1] // r, n[2]))
         if L == 1:
             self.no_effect("terrain.hierarchy_passes", "with mesh.hierarchy_levels = 1",
+                           "Remove it, or set mesh.hierarchy_levels.")
+            self.no_effect("mesh.hierarchy_ratio", "with mesh.hierarchy_levels = 1",
                            "Remove it, or set mesh.hierarchy_levels.")
         if c.solve:
             self._sequencing(L, n, r)
@@ -179,8 +183,8 @@ class HierarchyChecker(Checker):
         if c.sequencing:
             if L < 2:
                 self.error("steady.sequencing", "GUST stops: steady.sequencing = 1 needs mesh.hierarchy_levels >= 2.",
-                           "Set mesh.hierarchy_levels (n_cell and max_grid_size in x, y divisible by 2^(L-1)).")
-            elif n and n[0] % r == 0 and n[1] % r == 0 and (n[0] // r < 2 or n[1] // r < 2):
+                           "Set mesh.hierarchy_levels (n_cell and max_grid_size in x, y divisible by mesh.hierarchy_ratio^(L-1)).")
+            elif n and r is not None and n[0] % r == 0 and n[1] % r == 0 and (n[0] // r < 2 or n[1] // r < 2):
                 self.error("steady.sequencing", "GUST stops: steady.sequencing = 1 needs a coarsest level of at least "
                                                 "2 cells in x and y (it has %d x %d)." % (n[0] // r, n[1] // r),
                            "Use fewer levels.")

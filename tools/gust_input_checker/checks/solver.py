@@ -138,11 +138,11 @@ class SteadyChecker(Checker):
             if c.n_cell[d] > 1 and c.max_grid[d] >= 1:
                 boxes = -(-c.n_cell[d] // c.max_grid[d])
                 widths.append((c.n_cell[d] // boxes, c.n_cell[d] % boxes))
-        if not widths:
+        if not widths or c.level_ratio is None:
             return
         levels = c.levels if (c.sequencing and not c.restart) else 1
         for level in range(levels or 1):
-            r = 2 ** level
+            r = c.level_ratio ** level
             if level and any(w % r or extra for w, extra in widths):
                 return      # boxes that do not coarsen evenly: their coarse widths are not derived here
             narrowest = min(w for w, _ in widths) // r

@@ -1,0 +1,9 @@
+# Must abort (MeshHierarchy.InvalidLayoutsAbort at the application):
+# mesh.hierarchy_ratio = 3 (2 or 4 only).
+mesh.n_cell = 32 32 8
+mesh.prob_hi = 3200. 3200. 800.
+mesh.hierarchy_levels = 2
+mesh.hierarchy_ratio = 3
+
+io.write_plotfile   = 0
+io.write_checkpoint = 0
