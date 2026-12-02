@@ -1,5 +1,9 @@
 # GUST
 
+> **This repository has moved to [erf-model/steer](https://github.com/erf-model/steer).** The solver is now called
+> STEER (Steady Terrain-following and Embedded RANS). The new repository holds the full history. This repository
+> stays readable but takes no new changes. Documentation: <https://erf-model.github.io/steer/>.
+
 [![CI](https://github.com/erf-model/gust-abl/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erf-model/gust-abl/actions/workflows/ci.yml)
 [![Docs](https://github.com/erf-model/gust-abl/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/erf-model/gust-abl/actions/workflows/docs.yml)
 

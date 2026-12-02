@@ -1,6 +1,12 @@
 GUST
 ====
 
+.. note::
+
+   GUST has moved to `erf-model/steer <https://github.com/erf-model/steer>`__ and is now called STEER (Steady
+   Terrain-following and Embedded RANS). The current documentation is at https://erf-model.github.io/steer/.
+   These pages are no longer updated.
+
 **GUST** computes steady-state wind fields in the atmospheric boundary layer (ABL) over complex terrain. It
 solves the steady Reynolds-averaged Navier–Stokes (RANS) equations with a one-equation k–L turbulence model on a
 terrain-following mesh. It is a stand-alone `AMReX <https://github.com/AMReX-Codes/amrex>`__ application and runs on
