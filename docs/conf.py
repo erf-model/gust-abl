@@ -4,7 +4,7 @@
 
 project = "GUST"
 author = "GUST contributors"
-copyright = "2026, GUST contributors"
+copyright = "2026, Alliance for Energy Innovation, LLC"
 
 extensions = ["sphinx.ext.mathjax"]
 templates_path = []
